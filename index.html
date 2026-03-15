@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>虎菇婆餐廳數據分析報告</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --brand: #c0392b;
+      --brand-light: #e74c3c;
+      --accent: #e67e22;
+      --bg: #fafaf8;
+      --card: #ffffff;
+      --text: #2c2c2c;
+      --muted: #7f8c8d;
+      --border: #ece8e1;
+      --weekend: #e74c3c;
+      --weekday: #3498db;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Helvetica Neue', Arial, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #1a1a1a 0%, #2c1a1a 50%, #3d1414 100%);
+      color: #fff;
+      padding: 56px 32px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    header::before {
+      content: '🍄';
+      position: absolute;
+      font-size: 200px;
+      opacity: 0.06;
+      top: -30px;
+      right: -20px;
+    }
+    header h1 { font-size: 2.4rem; font-weight: 700; letter-spacing: 0.04em; }
+    header p  { margin-top: 10px; color: rgba(255,255,255,0.65); font-size: 1rem; }
+    .header-stats {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin-top: 32px;
+      flex-wrap: wrap;
+    }
+    .header-stat { text-align: center; }
+    .header-stat .num { font-size: 2rem; font-weight: 700; color: #f39c12; }
+    .header-stat .label { font-size: 0.8rem; color: rgba(255,255,255,0.55); margin-top: 2px; }
+
+    /* ── Layout ── */
+    main { max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; }
+
+    .section-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--brand);
+      margin: 48px 0 20px;
+      padding-left: 14px;
+      border-left: 4px solid var(--brand);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    @media (max-width: 700px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      header h1 { font-size: 1.6rem; }
+      .header-stats { gap: 24px; }
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+    }
+    .card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 16px;
+    }
+    .card.full { grid-column: 1 / -1; }
+
+    /* ── KPI cards ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    @media (max-width: 700px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 18px;
+      text-align: center;
+    }
+    .kpi .val { font-size: 2rem; font-weight: 700; color: var(--brand); }
+    .kpi .sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+    /* ── Chart wrappers ── */
+    .chart-wrap { position: relative; height: 280px; }
+    .chart-wrap-tall { position: relative; height: 360px; }
+
+    /* ── Compare bars ── */
+    .compare {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 8px;
+    }
+    .compare-row { display: flex; flex-direction: column; gap: 4px; }
+    .compare-label { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+    .compare-bars { display: flex; gap: 8px; align-items: center; }
+    .bar-wrap { flex: 1; background: #f0f0f0; border-radius: 6px; height: 28px; overflow: hidden; }
+    .bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      padding-left: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #fff;
+      transition: width 0.6s ease;
+      white-space: nowrap;
+    }
+    .bar-weekday { background: var(--weekday); }
+    .bar-weekend { background: var(--weekend); }
+
+    /* ── Rank list ── */
+    .rank-list { list-style: none; }
+    .rank-list li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .rank-list li:last-child { border-bottom: none; }
+    .rank-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .rank-num.gold   { background: #f39c12; }
+    .rank-num.silver { background: #95a5a6; }
+    .rank-num.bronze { background: #a0522d; }
+    .rank-item { flex: 1; }
+    .rank-cnt { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .rank-bar-bg { flex: 0 0 80px; background: #f0f0f0; border-radius: 4px; height: 6px; }
+    .rank-bar-fill { height: 100%; border-radius: 4px; background: var(--brand-light); }
+
+    /* ── Tag ── */
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .tag-new { background: #fef3cd; color: #d4831a; }
+    .tag-up  { background: #d4edda; color: #1e7e34; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍄 虎菇婆餐廳 數據分析報告</h1>
+  <p>資料期間：2025-11-24 ～ 2026-02-22（共 82 天）</p>
+  <div class="header-stats">
+    <div class="header-stat"><div class="num">2,941</div><div class="label">有效訂單筆數</div></div>
+    <div class="header-stat"><div class="num">82</div><div class="label">營業天數</div></div>
+    <div class="header-stat"><div class="num">23.3</div><div class="label">平均每日訂單（筆）</div></div>
+    <div class="header-stat"><div class="num">$10,469</div><div class="label">平均每日營收（元）</div></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- KPI -->
+  <div class="kpi-grid" style="margin-top:32px;">
+    <div class="kpi">
+      <div class="val">187</div>
+      <div class="sub">🥇 嫩雞腿套餐<br>最暢銷品項（次）</div>
+    </div>
+    <div class="kpi">
+      <div class="val">+48%</div>
+      <div class="sub">假日 vs 平日<br>訂單量成長</div>
+    </div>
+    <div class="kpi">
+      <div class="val">18:00</div>
+      <div class="sub">全天最高峰<br>平均 3.5 筆/小時</div>
+    </div>
+    <div class="kpi">
+      <div class="val">週日</div>
+      <div class="sub">最忙碌的一天<br>平均 31.2 筆</div>
+    </div>
+  </div>
+
+  <!-- 暢銷品項 -->
+  <div class="section-title">暢銷品項 Top 15</div>
+  <div class="card">
+    <h3>依點購次數排名（2025-11-24 ～ 2026-02-22）</h3>
+    <div class="chart-wrap-tall">
+      <canvas id="topItemsChart"></canvas>
+    </div>
+  </div>
+
+  <!-- 平假日對比 -->
+  <div class="section-title">平日 vs 假日 比較</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>平均每日訂單數（筆）</h3>
+      <div class="chart-wrap">
+        <canvas id="weekdayOrderChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>平均每日營收（元）</h3>
+      <div class="chart-wrap">
+        <canvas id="weekdayRevenueChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 星期幾 -->
+  <div class="section-title">星期幾平均訂單數</div>
+  <div class="card">
+    <h3>每週各天平均訂單（週六、日為假日）</h3>
+    <div class="chart-wrap">
+      <canvas id="dowChart"></canvas>
+    </div>
+  </div>
+
+  <!-- 時段分析 -->
+  <div class="section-title">時段分析</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>逐小時平均訂單數（筆/天）</h3>
+      <div class="chart-wrap">
+        <canvas id="hourlyChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>時段訂單佔比</h3>
+      <div class="chart-wrap">
+        <canvas id="periodChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 平假日品項差異 -->
+  <div class="section-title">平日 vs 假日 暢銷品項差異</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>平日 Top 10</h3>
+      <ul class="rank-list">
+        <li><span class="rank-num gold">1</span><span class="rank-item">燉牛肉套餐</span><span class="rank-cnt">92 次</span></li>
+        <li><span class="rank-num gold">1</span><span class="rank-item">嫩雞腿套餐</span><span class="rank-cnt">92 次</span></li>
+        <li><span class="rank-num silver">3</span><span class="rank-item">漢堡排蛋包飯</span><span class="rank-cnt">88 次</span></li>
+        <li><span class="rank-num bronze">4</span><span class="rank-item">炸豬排蛋包飯</span><span class="rank-cnt">77 次</span></li>
+        <li><span class="rank-num">5</span><span class="rank-item">厚切豬排丼</span><span class="rank-cnt">50 次</span></li>
+        <li><span class="rank-num">6</span><span class="rank-item">美式咖啡</span><span class="rank-cnt">48 次</span></li>
+        <li><span class="rank-num">7</span><span class="rank-item">美式早餐</span><span class="rank-cnt">42 次</span></li>
+        <li><span class="rank-num">8</span><span class="rank-item">銷魂雞腿飯</span><span class="rank-cnt">40 次</span></li>
+        <li><span class="rank-num">9</span><span class="rank-item">親子丼</span><span class="rank-cnt">38 次</span></li>
+        <li><span class="rank-num">10</span><span class="rank-item">拿鐵</span><span class="rank-cnt">37 次</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>假日 Top 10</h3>
+      <ul class="rank-list">
+        <li><span class="rank-num gold">1</span><span class="rank-item">嫩雞腿套餐</span><span class="rank-cnt">95 次</span></li>
+        <li><span class="rank-num silver">2</span><span class="rank-item">漢堡排蛋包飯</span><span class="rank-cnt">74 次</span></li>
+        <li><span class="rank-num bronze">3</span><span class="rank-item">炸豬排蛋包飯</span><span class="rank-cnt">65 次</span></li>
+        <li><span class="rank-num">4</span><span class="rank-item">燉牛肉套餐</span><span class="rank-cnt">59 次</span></li>
+        <li><span class="rank-num">5</span><span class="rank-item">厚切豬排丼</span><span class="rank-cnt">57 次</span></li>
+        <li><span class="rank-num">6</span><span class="rank-item">美式早餐</span><span class="rank-cnt">54 次</span></li>
+        <li><span class="rank-num">7</span><span class="rank-item">鮮蝦櫛瓜麵 <span class="tag tag-up">↑ 假日爆量</span></span><span class="rank-cnt">40 次</span></li>
+        <li><span class="rank-num">8</span><span class="rank-item">沖繩塔可飯 <span class="tag tag-new">假日限定</span></span><span class="rank-cnt">29 次</span></li>
+        <li><span class="rank-num">9</span><span class="rank-item">拿鐵</span><span class="rank-cnt">29 次</span></li>
+        <li><span class="rank-num">10</span><span class="rank-item">日式炒烏龍麵</span><span class="rank-cnt">29 次</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 洞察摘要 -->
+  <div class="section-title">核心洞察</div>
+  <div class="grid-3">
+    <div class="card">
+      <h3>🍗 主食主導</h3>
+      <p style="font-size:0.9rem;color:var(--text);line-height:1.7;">主食類（丼飯/套餐）佔總訂單 <strong>48%</strong>，前四名全為套餐，嫩雞腿套餐以 187 次穩居冠軍。甜點與飲品為輔助消費。</p>
+    </div>
+    <div class="card">
+      <h3>📅 假日效應顯著</h3>
+      <p style="font-size:0.9rem;color:var(--text);line-height:1.7;">假日來客是平日的 <strong>1.48 倍</strong>，營收高出 <strong>58%</strong>。週日（31.2筆）是全週最高峰，建議加強假日備料與人力配置。</p>
+    </div>
+    <div class="card">
+      <h3>🌙 晚餐為主力時段</h3>
+      <p style="font-size:0.9rem;color:var(--text);line-height:1.7;">18:00 為全天最高峰（3.5筆/小時），晚餐時段（17–20點）佔全日訂單 <strong>41%</strong>。假日午餐亦強勁，12:00 假日平均達 4.4 筆。</p>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <p>虎菇婆餐廳 × 數據分析｜Chiaki DataHackathon 2026 · 資料期間 2025-11-24 ～ 2026-02-22</p>
+</footer>
+
+<script>
+const brandRed  = '#c0392b';
+const brandLight= '#e74c3c';
+const accent    = '#e67e22';
+const blue      = '#3498db';
+const gray      = '#bdc3c7';
+
+// ── 1. 暢銷品項 Top 15 ──────────────────────────────────────
+new Chart(document.getElementById('topItemsChart'), {
+  type: 'bar',
+  data: {
+    labels: ['嫩雞腿套餐','漢堡排蛋包飯','燉牛肉套餐','炸豬排蛋包飯','厚切豬排丼',
+             '美式早餐','美式咖啡','拿鐵','鮮蝦櫛瓜麵','親子丼',
+             '銷魂雞腿飯','日式炒烏龍麵','嗆鍋麵','味噌湯烏龍麵','日式漢堡排定食'],
+    datasets: [{
+      label: '點購次數',
+      data: [187,162,151,142,107,96,75,66,66,63,61,59,53,52,51],
+      backgroundColor: [
+        brandRed, brandLight, '#d44000',
+        accent, '#f39c12',
+        '#2980b9','#3498db','#5dade2','#7fb3d3','#a9cce3',
+        '#27ae60','#2ecc71','#82e0aa','#a9dfbf','#d5f5e3'
+      ],
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#f0ede8' }, ticks: { color: '#666' } },
+      y: { grid: { display: false }, ticks: { color: '#333', font: { size: 12 } } }
+    }
+  }
+});
+
+// ── 2. 平假日訂單 ────────────────────────────────────────────
+new Chart(document.getElementById('weekdayOrderChart'), {
+  type: 'bar',
+  data: {
+    labels: ['平日', '假日'],
+    datasets: [{
+      data: [19.6, 29.1],
+      backgroundColor: [blue, brandRed],
+      borderRadius: 10,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw} 筆/天` } }
+    },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#f0ede8' }, ticks: { color: '#666' } },
+      x: { grid: { display: false }, ticks: { color: '#333', font: { size: 13, weight: '600' } } }
+    }
+  }
+});
+
+// ── 3. 平假日營收 ────────────────────────────────────────────
+new Chart(document.getElementById('weekdayRevenueChart'), {
+  type: 'bar',
+  data: {
+    labels: ['平日', '假日'],
+    datasets: [{
+      data: [8712, 13777],
+      backgroundColor: [blue, brandRed],
+      borderRadius: 10,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` $${ctx.raw.toLocaleString()} 元` } }
+    },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#f0ede8' }, ticks: { color: '#666', callback: v => '$'+v.toLocaleString() } },
+      x: { grid: { display: false }, ticks: { color: '#333', font: { size: 13, weight: '600' } } }
+    }
+  }
+});
+
+// ── 4. 星期幾 ────────────────────────────────────────────────
+new Chart(document.getElementById('dowChart'), {
+  type: 'bar',
+  data: {
+    labels: ['週一','週二','週三','週四','週五','週六','週日'],
+    datasets: [{
+      label: '平均訂單數',
+      data: [20.2, 19.3, 19.1, 19.0, 20.0, 27.1, 31.2],
+      backgroundColor: ['#5dade2','#5dade2','#5dade2','#5dade2','#5dade2', brandLight, brandRed],
+      borderRadius: 8,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw} 筆/天` } }
+    },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#f0ede8' }, ticks: { color: '#666' } },
+      x: { grid: { display: false }, ticks: { color: '#333' } }
+    }
+  }
+});
+
+// ── 5. 逐小時 ────────────────────────────────────────────────
+const hours = ['10','11','12','13','14','15','16','17','18','19','20','21'];
+const hourly = [0.3, 2.2, 3.4, 2.6, 1.9, 1.4, 1.2, 2.0, 3.5, 2.9, 0.9, 0.2];
+new Chart(document.getElementById('hourlyChart'), {
+  type: 'line',
+  data: {
+    labels: hours.map(h => h+':00'),
+    datasets: [{
+      label: '平均訂單數',
+      data: hourly,
+      borderColor: brandRed,
+      backgroundColor: 'rgba(192,57,43,0.12)',
+      fill: true,
+      tension: 0.4,
+      pointBackgroundColor: brandRed,
+      pointRadius: 5,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw} 筆/小時` } }
+    },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#f0ede8' }, ticks: { color: '#666' } },
+      x: { grid: { color: '#f0ede8' }, ticks: { color: '#333' } }
+    }
+  }
+});
+
+// ── 6. 時段圓餅 ──────────────────────────────────────────────
+new Chart(document.getElementById('periodChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['晚餐 17–20', '午餐 11–13', '下午 14–16', '早餐/其他'],
+    datasets: [{
+      data: [766, 668, 371, 49],
+      backgroundColor: [brandRed, accent, '#3498db', gray],
+      borderWidth: 2, borderColor: '#fff'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '62%',
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { color: '#333', padding: 16, font: { size: 12 } }
+      },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
+            const pct = (ctx.raw/total*100).toFixed(1);
+            return ` ${ctx.raw} 筆（${pct}%）`;
+          }
+        }
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
